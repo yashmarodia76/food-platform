@@ -1,0 +1,83 @@
+package com.foodplatform.order_service.service;
+
+import com.foodplatform.order_service.client.MenuItemDto;
+import com.foodplatform.order_service.client.RestaurantClient;
+import com.foodplatform.order_service.dto.CreateOrderRequest;
+import com.foodplatform.order_service.dto.OrderResponse;
+import com.foodplatform.order_service.entity.Order;
+import com.foodplatform.order_service.entity.OrderItem;
+import com.foodplatform.order_service.repository.OrderRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+
+@Service
+public class OrderService {
+    private final OrderRepository orderRepository;
+    private final RestaurantClient restaurantClient;
+
+    public OrderService(OrderRepository orderRepository, RestaurantClient restaurantClient) {
+        this.orderRepository = orderRepository;
+        this.restaurantClient = restaurantClient;
+    }
+
+    @Transactional
+    public OrderResponse createOrder(CreateOrderRequest request) {
+        Order order = new Order();
+        order.setCustomerId(request.customerId());
+        order.setRestaurantId(request.restaurantId());
+
+        BigDecimal total = BigDecimal.ZERO;
+
+        for (CreateOrderRequest.Item line : request.items()) {
+            MenuItemDto menuItem = fetchMenuItem(line.menuItemId());
+
+            if (!menuItem.restaurantId().equals(request.restaurantId())) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Item " + menuItem.id() + " does not belong to restaurant " + request.restaurantId());
+            }
+            if (Boolean.FALSE.equals(menuItem.available())) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Item " + menuItem.name() + " is not available");
+            }
+
+            OrderItem item = new OrderItem();
+            item.setMenuItemId(menuItem.id());
+            item.setName(menuItem.name());
+            item.setPrice(menuItem.price());
+            item.setQuantity(line.quantity());
+            order.addItem(item);
+
+            total = total.add(menuItem.price().multiply(BigDecimal.valueOf(line.quantity())));
+        }
+
+        order.setTotal(total);
+        return OrderResponse.from(orderRepository.save(order));
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getOrder(Long id) {
+        Order order = orderRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
+        return OrderResponse.from(order);
+    }
+
+    private MenuItemDto fetchMenuItem(Long menuItemId) {
+        try {
+            MenuItemDto dto = restaurantClient.getMenuItem(menuItemId);
+            if (dto == null) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Menu item " + menuItemId + " not found");
+            }
+            return dto;
+        } catch (RestClientException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Restaurant service is unavailable, please try again later");
+        }
+    }
+}
