@@ -18,3 +18,21 @@ spring:
 
 restaurant-service:
   base-url: http://localhost:8081
+
+  resilience4j:
+    retry:
+      instances:
+        restaurant:
+          max-attempts: 3
+          wait-duration: 300ms
+          retry-exceptions:
+            - org.springframework.web.client.ResourceAccessException
+            - org.springframework.web.client.HttpServerErrorException
+    circuitbreaker:
+      instances:
+        restaurant:
+          sliding-window-size: 10
+          minimum-number-of-calls: 5
+          failure-rate-threshold: 50
+          wait-duration-in-open-state: 10s
+          permitted-number-of-calls-in-half-open-state: 2
