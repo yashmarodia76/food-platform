@@ -6,6 +6,8 @@ import com.foodplatform.order_service.dto.CreateOrderRequest;
 import com.foodplatform.order_service.dto.OrderResponse;
 import com.foodplatform.order_service.entity.Order;
 import com.foodplatform.order_service.entity.OrderItem;
+import com.foodplatform.order_service.event.OrderCreatedEvent;
+import com.foodplatform.order_service.outbox.OutboxService;
 import com.foodplatform.order_service.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -15,15 +17,20 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Service
 public class OrderService {
+
     private final OrderRepository orderRepository;
     private final RestaurantClient restaurantClient;
+    private final OutboxService outboxService;
 
-    public OrderService(OrderRepository orderRepository, RestaurantClient restaurantClient) {
+    public OrderService(OrderRepository orderRepository, RestaurantClient restaurantClient, OutboxService outboxService) {
         this.orderRepository = orderRepository;
         this.restaurantClient = restaurantClient;
+        this.outboxService = outboxService;
     }
 
     @Transactional
@@ -57,7 +64,15 @@ public class OrderService {
         }
 
         order.setTotal(total);
-        return OrderResponse.from(orderRepository.save(order));
+        Order saved = orderRepository.save(order);
+
+        OrderCreatedEvent event = new OrderCreatedEvent(UUID.randomUUID().toString(),
+                saved.getId(), saved.getCustomerId(), saved.getRestaurantId(),
+                saved.getTotal(), LocalDateTime.now());
+        outboxService.record("order.created", String.valueOf(saved.getId()),
+                "ORDER_CREATED", event.eventId(), event);
+
+        return OrderResponse.from(saved);
     }
 
     @Transactional(readOnly = true)
