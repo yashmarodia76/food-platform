@@ -1,15 +1,13 @@
 package com.foodplatform.restaurant_service.controller;
 
-
 import com.foodplatform.restaurant_service.dto.MenuItemRequest;
+import com.foodplatform.restaurant_service.dto.MenuItemUpdateRequest;
 import com.foodplatform.restaurant_service.entity.MenuItem;
-import com.foodplatform.restaurant_service.repository.MenuItemRepository;
-import com.foodplatform.restaurant_service.repository.RestaurantRepository;
+import com.foodplatform.restaurant_service.service.MenuService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -18,36 +16,28 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MenuItemController {
 
-    private final MenuItemRepository menuItemRepository;
-    private final RestaurantRepository restaurantRepository;
+    private final MenuService menuService;
 
     @PostMapping("/restaurants/{restaurantId}/menu-items")
     @ResponseStatus(HttpStatus.CREATED)
     public MenuItem addMenuItem(@PathVariable Long restaurantId,
                                 @Valid @RequestBody MenuItemRequest request) {
-        if (!restaurantRepository.existsById(restaurantId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Restaurant not found");
-        }
-        MenuItem item = new MenuItem();
-        item.setRestaurantId(restaurantId);
-        item.setName(request.getName());
-        item.setDescription(request.getDescription());
-        item.setPrice(request.getPrice());
-        item.setVeg(request.getVeg());
-        item.setSpiceLevel(request.getSpiceLevel());
-        return menuItemRepository.save(item);
+        return menuService.addItem(restaurantId, request);
     }
 
     @GetMapping("/restaurants/{restaurantId}/menu-items")
     public List<MenuItem> getMenu(@PathVariable Long restaurantId) {
-        return menuItemRepository.findByRestaurantId(restaurantId);
+        return menuService.getMenu(restaurantId);
     }
 
     @GetMapping("/menu-items/{id}")
     public MenuItem getMenuItem(@PathVariable Long id) {
-        return menuItemRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Menu item not found"));
+        return menuService.getItem(id);
+    }
+
+    @PutMapping("/menu-items/{id}")
+    public MenuItem updateMenuItem(@PathVariable Long id,
+                                   @Valid @RequestBody MenuItemUpdateRequest request) {
+        return menuService.updateItem(id, request);
     }
 }
-
-
