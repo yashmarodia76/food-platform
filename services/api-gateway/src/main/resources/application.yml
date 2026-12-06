@@ -17,6 +17,10 @@ spring:
               uri: ${RESTAURANT_SERVICE_URL:http://localhost:8081}
               predicates:
                 - Path=/api/restaurants/**,/api/menu-items/**
+            - id: ai-service
+              uri: ${AI_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/ai/**
             - id: order-service
               uri: ${ORDER_SERVICE_URL:http://localhost:8082}
               predicates:
