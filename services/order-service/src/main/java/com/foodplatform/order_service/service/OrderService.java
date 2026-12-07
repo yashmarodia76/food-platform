@@ -12,6 +12,7 @@ import com.foodplatform.order_service.event.OrderStatusChangedEvent;
 import com.foodplatform.order_service.outbox.OutboxService;
 import com.foodplatform.order_service.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,8 +21,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderService {
@@ -63,9 +66,12 @@ public class OrderService {
         order.setTotal(total);
         Order saved = orderRepository.save(order);
 
+        List<OrderCreatedEvent.Line> lines = saved.getItems().stream()
+                .map(i -> new OrderCreatedEvent.Line(i.getMenuItemId(), i.getQuantity()))
+                .toList();
         OrderCreatedEvent event = new OrderCreatedEvent(UUID.randomUUID().toString(),
                 saved.getId(), saved.getCustomerId(), saved.getRestaurantId(),
-                saved.getTotal(), LocalDateTime.now());
+                saved.getTotal(), LocalDateTime.now(), lines);
         outboxService.record("order.created", String.valueOf(saved.getId()),
                 "ORDER_CREATED", event.eventId(), event);
 
@@ -105,6 +111,31 @@ public class OrderService {
     @Transactional
     public OrderResponse cancel(Long id) {
         return updateStatus(id, OrderStatus.CANCELLED);
+    }
+
+    /**
+     * Saga step: the restaurant accepted or rejected the order.
+     * Idempotent: only an order still in CREATED is touched, so duplicates and late
+     * decisions (for example after the customer already cancelled) are ignored.
+     */
+    @Transactional
+    public void applyDecision(Long orderId, boolean accepted, String reason) {
+        Order order = orderRepository.findById(orderId).orElse(null);
+        if (order == null) {
+            log.warn("Decision for unknown order {} ignored", orderId);
+            return;
+        }
+        if (order.getStatus() != OrderStatus.CREATED) {
+            log.info("Decision for order {} ignored, it is already {}", orderId, order.getStatus());
+            return;
+        }
+        if (accepted) {
+            updateStatus(orderId, OrderStatus.CONFIRMED);
+            log.info("Order {} confirmed by restaurant", orderId);
+        } else {
+            updateStatus(orderId, OrderStatus.CANCELLED);
+            log.info("Order {} cancelled, restaurant rejected it: {}", orderId, reason);
+        }
     }
 
     private MenuItemDto fetchMenuItem(Long menuItemId) {

@@ -19,4 +19,14 @@ public class KafkaConfig {
     public NewTopic orderStatusChangedTopic() {
         return TopicBuilder.name("order.status-changed").partitions(3).replicas(1).build();
     }
+
+    @Bean
+    public NewTopic orderAcceptedTopic() {
+        return TopicBuilder.name("order.accepted").partitions(3).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic orderRejectedTopic() {
+        return TopicBuilder.name("order.rejected").partitions(3).replicas(1).build();
+    }
 }
