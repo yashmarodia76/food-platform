@@ -6,6 +6,18 @@ spring:
     name: ai-service
   profiles:
     active: local
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: ai-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 500ms
 
 anthropic:
   base-url: https://api.anthropic.com
@@ -14,3 +26,9 @@ anthropic:
 
 restaurant-service:
   base-url: http://localhost:8081
+
+review-service:
+  base-url: http://localhost:8083
+
+summary:
+  llm-regenerate-every: 5

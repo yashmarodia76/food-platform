@@ -3,8 +3,8 @@ package com.foodplatform.review_service.controller;
 import com.foodplatform.review_service.dto.CreateReviewRequest;
 import com.foodplatform.review_service.dto.RatingStats;
 import com.foodplatform.review_service.dto.ReviewResponse;
-import com.foodplatform.review_service.entity.Review;
 import com.foodplatform.review_service.repository.ReviewRepository;
+import com.foodplatform.review_service.service.ReviewService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -14,24 +14,17 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/restaurants/{restaurantId}/reviews")
+@RequiredArgsConstructor
 public class ReviewController {
 
     private final ReviewRepository reviewRepository;
-
-    public ReviewController(ReviewRepository reviewRepository) {
-        this.reviewRepository = reviewRepository;
-    }
+    private final ReviewService reviewService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ReviewResponse create(@PathVariable Long restaurantId,
                                  @Valid @RequestBody CreateReviewRequest request) {
-        Review review = new Review();
-        review.setRestaurantId(restaurantId);
-        review.setCustomerId(request.customerId());
-        review.setRating(request.rating());
-        review.setComment(request.comment());
-        return ReviewResponse.from(reviewRepository.save(review));
+        return reviewService.create(restaurantId, request);
     }
 
     @GetMapping
