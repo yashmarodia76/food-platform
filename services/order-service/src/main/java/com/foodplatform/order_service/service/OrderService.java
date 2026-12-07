@@ -6,7 +6,9 @@ import com.foodplatform.order_service.dto.CreateOrderRequest;
 import com.foodplatform.order_service.dto.OrderResponse;
 import com.foodplatform.order_service.entity.Order;
 import com.foodplatform.order_service.entity.OrderItem;
+import com.foodplatform.order_service.entity.OrderStatus;
 import com.foodplatform.order_service.event.OrderCreatedEvent;
+import com.foodplatform.order_service.event.OrderStatusChangedEvent;
 import com.foodplatform.order_service.outbox.OutboxService;
 import com.foodplatform.order_service.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
@@ -21,17 +23,12 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class OrderService {
 
     private final OrderRepository orderRepository;
     private final RestaurantClient restaurantClient;
     private final OutboxService outboxService;
-
-    public OrderService(OrderRepository orderRepository, RestaurantClient restaurantClient, OutboxService outboxService) {
-        this.orderRepository = orderRepository;
-        this.restaurantClient = restaurantClient;
-        this.outboxService = outboxService;
-    }
 
     @Transactional
     public OrderResponse createOrder(CreateOrderRequest request) {
@@ -80,6 +77,34 @@ public class OrderService {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
         return OrderResponse.from(order);
+    }
+
+    @Transactional
+    public OrderResponse updateStatus(Long id, OrderStatus newStatus) {
+        Order order = orderRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
+
+        OrderStatus oldStatus = order.getStatus();
+        if (!oldStatus.canTransitionTo(newStatus)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cannot change order from " + oldStatus + " to " + newStatus);
+        }
+
+        order.setStatus(newStatus);
+        Order saved = orderRepository.save(order);
+
+        OrderStatusChangedEvent event = new OrderStatusChangedEvent(UUID.randomUUID().toString(),
+                saved.getId(), saved.getCustomerId(), saved.getRestaurantId(),
+                oldStatus.name(), newStatus.name(), LocalDateTime.now());
+        outboxService.record("order.status-changed", String.valueOf(saved.getId()),
+                "ORDER_STATUS_CHANGED", event.eventId(), event);
+
+        return OrderResponse.from(saved);
+    }
+
+    @Transactional
+    public OrderResponse cancel(Long id) {
+        return updateStatus(id, OrderStatus.CANCELLED);
     }
 
     private MenuItemDto fetchMenuItem(Long menuItemId) {

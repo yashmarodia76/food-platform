@@ -1,6 +1,7 @@
 package com.foodplatform.notification_service.consumer;
 
 import com.foodplatform.notification_service.event.OrderCreatedEvent;
+import com.foodplatform.notification_service.event.OrderStatusChangedEvent;
 import com.foodplatform.notification_service.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +21,13 @@ public class OrderEventsListener {
     public void onOrderCreated(String payload) {
         log.info("Received order.created: {}", payload);
         OrderCreatedEvent event = objectMapper.readValue(payload, OrderCreatedEvent.class);
-        notificationService.handle(event);
+        notificationService.handleCreated(event);
+    }
+
+    @KafkaListener(topics = "order.status-changed", groupId = "notification-service")
+    public void onOrderStatusChanged(String payload) {
+        log.info("Received order.status-changed: {}", payload);
+        OrderStatusChangedEvent event = objectMapper.readValue(payload, OrderStatusChangedEvent.class);
+        notificationService.handleStatusChanged(event);
     }
 }
