@@ -33,6 +33,11 @@ services:
     container_name: food-redis
     ports:
       - "6379:6379"
+  zipkin:
+    image: openzipkin/zipkin
+    container_name: food-zipkin
+    ports:
+      - "9411:9411"+
 
 volumes:
   mysql_data:

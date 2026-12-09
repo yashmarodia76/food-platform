@@ -25,3 +25,10 @@ spring:
               uri: ${ORDER_SERVICE_URL:http://localhost:8082}
               predicates:
                 - Path=/api/orders/**
+  management:
+    tracing:
+      sampling:
+        probability: 1.0
+      export:
+        zipkin:
+          endpoint: http://localhost:9411/api/v2/spans
