@@ -25,10 +25,10 @@ anthropic:
   max-tokens: 400
 
 restaurant-service:
-  base-url: http://localhost:8081
+  base-url: ${RESTAURANT_SERVICE_URL:http://localhost:8081}
 
 review-service:
-  base-url: http://localhost:8083
+  base-url: ${REVIEW_SERVICE_URL:http://localhost:8083}
 
 summary:
   llm-regenerate-every: 5
