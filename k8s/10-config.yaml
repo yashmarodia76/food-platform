@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: food-platform
+data:
+  SPRING_PROFILES_ACTIVE: "docker"
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  SPRING_DATA_REDIS_HOST: "redis"
+  MANAGEMENT_TRACING_EXPORT_ZIPKIN_ENDPOINT: "http://zipkin:9411/api/v2/spans"
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+  RESTAURANT_SERVICE_URL: "http://restaurant-service:8081"
+  ORDER_SERVICE_URL: "http://order-service:8082"
+  REVIEW_SERVICE_URL: "http://review-service:8083"
+  AI_SERVICE_URL: "http://ai-service:8084"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-init
+  namespace: food-platform
+data:
+  init.sql: |
+    CREATE DATABASE IF NOT EXISTS restaurant_db;
+    CREATE DATABASE IF NOT EXISTS order_db;
+    CREATE DATABASE IF NOT EXISTS review_db;
+    CREATE DATABASE IF NOT EXISTS notification_db;
